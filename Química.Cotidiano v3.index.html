@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CCL - Módulo 05: Química Invisível</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
+
+        :root {
+            --chem-primary: #a855f7;
+            --chem-secondary: #ec4899;
+            --chem-glow: rgba(168, 85, 247, 0.4);
+            --bg-lab: #05050b;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-lab);
+            color: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* Estética de Laboratório Moderno */
+        .glass-panel {
+            background: rgba(15, 15, 25, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+        }
+
+        .chem-gradient {
+            background: linear-gradient(135deg, var(--chem-primary), var(--chem-secondary));
+        }
+
+        /* Animação de Tubos de Ensaio e Reações */
+        .liquid-anim {
+            position: relative;
+            overflow: hidden;
+        }
+        .liquid-anim::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(0deg, var(--chem-primary) 0%, transparent 70%);
+            opacity: 0.2;
+            animation: bubble 4s ease-in-out infinite;
+        }
+
+        @keyframes bubble {
+            0%, 100% { transform: translateY(10px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* Hover Cards */
+        .interactive-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(168, 85, 247, 0.1);
+        }
+        .interactive-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--chem-primary);
+            background: rgba(168, 85, 247, 0.05);
+            box-shadow: 0 0 20px var(--chem-glow);
+        }
+
+        /* Canvas 3D */
+        #molecule-canvas {
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+        #molecule-canvas:active { cursor: grabbing; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: var(--chem-primary); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="app" class="h-screen flex flex-col overflow-hidden">
+        
+        <!-- Top Bar: Status e Segurança -->
+        <header class="h-20 border-b border-white/5 flex items-center justify-between px-8 bg-black/40">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl chem-gradient flex items-center justify-center shadow-lg shadow-purple-500/20">
+                    <i data-lucide="beaker" class="text-white w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold tracking-tighter uppercase italic">Módulo 05 <span class="text-purple-500">Química</span></h1>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <p class="text-[9px] font-bold uppercase tracking-widest text-emerald-500/80">Protocolo de Segurança Ativo: ISO-2024</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-6">
+                <div class="flex gap-4">
+                    <div class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg flex items-center gap-3">
+                        <i data-lucide="shield-alert" class="w-4 h-4 text-rose-500"></i>
+                        <span class="text-[10px] font-bold uppercase mono">Segurança: Nível A</span>
+                    </div>
+                    <div class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg flex items-center gap-3">
+                        <i data-lucide="thermometer" class="w-4 h-4 text-orange-500"></i>
+                        <span id="temp-display" class="text-[10px] font-bold mono italic">24.5 °C</span>
+                    </div>
+                </div>
+                <button onclick="toggleSafetyModal()" class="px-6 py-2 rounded-lg bg-rose-600/20 border border-rose-500/30 text-rose-400 text-[10px] font-black uppercase hover:bg-rose-500 hover:text-white transition-all">
+                    Emergência
+                </button>
+            </div>
+        </header>
+
+        <div class="flex-1 flex overflow-hidden">
+            
+            <!-- Sidebar: Exploração de Conceitos -->
+            <aside class="w-80 border-r border-white/5 bg-black/20 p-6 flex flex-col gap-6 overflow-y-auto">
+                <div>
+                    <h3 class="text-[10px] font-black text-purple-400 uppercase tracking-widest mb-4">Conceito e Exploração</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed italic">
+                        Descubra as reações químicas ocultas na <span class="text-white font-bold">cozinha</span>, nos produtos de <span class="text-white font-bold">limpeza</span> e na pulsante <span class="text-white font-bold">indústria local</span> de Luanda.
+                    </p>
+                </div>
+
+                <div class="space-y-3">
+                    <h4 class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Atividades Práticas</h4>
+                    <button onclick="loadScenario('cozinha')" class="w-full interactive-card p-4 rounded-xl text-left group">
+                        <div class="flex items-center gap-3 mb-2">
+                            <i data-lucide="utensils" class="w-4 h-4 text-purple-500"></i>
+                            <span class="text-sm font-bold group-hover:text-purple-300 transition-colors">Química na Cozinha</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 italic">Maillard, fermentação e pH nos alimentos.</p>
+                    </button>
+                    
+                    <button onclick="loadScenario('limpeza')" class="w-full interactive-card p-4 rounded-xl text-left group">
+                        <div class="flex items-center gap-3 mb-2">
+                            <i data-lucide="droplets" class="w-4 h-4 text-blue-400"></i>
+                            <span class="text-sm font-bold group-hover:text-blue-300 transition-colors">Limpeza & Saponificação</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 italic">Como os tensoativos removem a sujidade.</p>
+                    </button>
+
+                    <button onclick="loadScenario('industria')" class="w-full interactive-card p-4 rounded-xl text-left group">
+                        <div class="flex items-center gap-3 mb-2">
+                            <i data-lucide="factory" class="w-4 h-4 text-orange-400"></i>
+                            <span class="text-sm font-bold group-hover:text-orange-300 transition-colors">Indústria Local</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 italic">Processamento de polímeros e refinação.</p>
+                    </button>
+                </div>
+
+                <div class="mt-auto p-4 rounded-2xl bg-gradient-to-br from-purple-500/10 to-transparent border border-purple-500/20">
+                    <h5 class="text-[10px] font-black uppercase text-white mb-2">Sabia que?</h5>
+                    <p id="fun-fact" class="text-[10px] text-slate-400 italic leading-snug">
+                        A cor roxa do Manganês em solução varia conforme o seu estado de oxidação.
+                    </p>
+                </div>
+            </aside>
+
+            <!-- Main Workspace: Visualização 3D e Dados -->
+            <main class="flex-1 relative flex flex-col">
+                
+                <!-- 3D Molecule Viewer -->
+                <div class="flex-1 relative">
+                    <div id="molecule-canvas-container" class="absolute inset-0">
+                        <canvas id="molecule-canvas"></canvas>
+                    </div>
+                    
+                    <!-- Floating UI over 3D -->
+                    <div class="absolute top-6 left-6 pointer-events-none">
+                        <div class="glass-panel p-6 rounded-3xl border-l-4 border-purple-500 pointer-events-auto">
+                            <h2 id="molecule-name" class="text-3xl font-black italic uppercase tracking-tighter mb-1">H2O</h2>
+                            <p id="molecule-desc" class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Molécula de Água (Polar)</p>
+                            
+                            <div class="grid grid-cols-2 gap-4 mt-6">
+                                <div class="bg-black/40 p-3 rounded-xl border border-white/5">
+                                    <span class="text-[8px] text-slate-500 uppercase block mb-1">Massa Molar</span>
+                                    <span id="mol-mass" class="text-sm mono font-bold italic">18.015 g/mol</span>
+                                </div>
+                                <div class="bg-black/40 p-3 rounded-xl border border-white/5">
+                                    <span class="text-[8px] text-slate-500 uppercase block mb-1">Geometria</span>
+                                    <span id="mol-geo" class="text-sm mono font-bold italic">Angular</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Botões de Controle 3D -->
+                    <div class="absolute bottom-6 right-6 flex gap-2">
+                        <button onclick="resetCamera()" class="p-3 glass-panel rounded-xl hover:bg-white/10 transition-all text-purple-400">
+                            <i data-lucide="refresh-ccw" class="w-5 h-5"></i>
+                        </button>
+                        <button onclick="changeMolecule()" class="px-6 py-3 glass-panel rounded-xl font-black text-xs uppercase tracking-widest hover:text-purple-400 transition-all">
+                            Próxima Estrutura
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Footer Console: Reações em Tempo Real -->
+                <div class="h-48 border-t border-white/5 p-6 bg-black/40 flex gap-8">
+                    <div class="w-1/3 flex flex-col">
+                        <div class="flex justify-between items-center mb-4">
+                            <h4 class="text-[10px] font-black uppercase text-slate-500 tracking-widest">Câmara de Reação</h4>
+                            <span class="text-[9px] mono text-purple-500">LOG_ID: 882-QX</span>
+                        </div>
+                        <div class="flex-1 bg-black/60 rounded-xl p-4 mono text-[10px] overflow-y-auto space-y-2 border border-white/5 italic text-purple-300/60">
+                            <div>> [SISTEMA] Iniciando simulação molecular...</div>
+                            <div>> [DADOS] Coeficiente estequiométrico balanceado.</div>
+                            <div class="text-emerald-400">> [AVISO] Reação exotérmica detectada.</div>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 grid grid-cols-3 gap-6">
+                        <div class="flex flex-col justify-center gap-2">
+                            <div class="flex justify-between text-[10px] font-bold uppercase text-slate-400">
+                                <span>Concentração</span>
+                                <span id="val-conc" class="text-purple-400">1.2 M</span>
+                            </div>
+                            <input type="range" id="input-conc" min="0" max="500" value="120" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-purple-500">
+                        </div>
+                        <div class="flex flex-col justify-center gap-2">
+                            <div class="flex justify-between text-[10px] font-bold uppercase text-slate-400">
+                                <span>Catalisador</span>
+                                <span id="val-cat" class="text-blue-400">0.0%</span>
+                            </div>
+                            <input type="range" id="input-cat" min="0" max="100" value="0" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                        </div>
+                        <div class="flex items-center justify-center">
+                            <button class="w-full h-full rounded-2xl border-2 border-dashed border-purple-500/30 hover:border-purple-500/60 hover:bg-purple-500/5 transition-all flex flex-col items-center justify-center gap-2 group">
+                                <i data-lucide="plus" class="w-6 h-6 text-purple-500 group-hover:scale-125 transition-transform"></i>
+                                <span class="text-[9px] font-black uppercase tracking-widest">Adicionar Reagente</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- Modal de Segurança Química -->
+        <div id="safety-modal" class="hidden fixed inset-0 z-[200] bg-black/90 backdrop-blur-xl flex items-center justify-center p-6">
+            <div class="max-w-2xl w-full glass-panel rounded-[3rem] p-12 border-rose-500/20">
+                <div class="flex items-center gap-6 mb-8">
+                    <div class="w-20 h-20 bg-rose-500 rounded-3xl flex items-center justify-center shadow-2xl shadow-rose-500/40">
+                        <i data-lucide="triangle-alert" class="w-10 h-10 text-white animate-pulse"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-4xl font-black uppercase tracking-tighter italic text-rose-500">Segurança Química</h2>
+                        <p class="text-xs text-slate-400 font-bold uppercase tracking-widest">Protocolos de Emergência e Manuseio</p>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-6 mb-10">
+                    <div class="p-6 bg-white/5 rounded-2xl border border-white/10 space-y-3">
+                        <h4 class="text-sm font-bold text-white uppercase">Equipamento (EPI)</h4>
+                        <ul class="text-xs text-slate-400 space-y-2 italic">
+                            <li>• Batas de algodão (Proteção térmica)</li>
+                            <li>• Óculos de policarbonato</li>
+                            <li>• Luvas de nitrilo (Resistência química)</li>
+                        </ul>
+                    </div>
+                    <div class="p-6 bg-white/5 rounded-2xl border border-white/10 space-y-3">
+                        <h4 class="text-sm font-bold text-white uppercase">Em caso de derrame</h4>
+                        <ul class="text-xs text-slate-400 space-y-2 italic">
+                            <li>1. Isolar a área imediatamente.</li>
+                            <li>2. Neutralizar (Ácidos com bases fracas).</li>
+                            <li>3. Notificar o supervisor do CCL.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <button onclick="toggleSafetyModal()" class="w-full py-5 bg-rose-500 text-white font-black uppercase tracking-[0.3em] rounded-2xl hover:scale-[1.02] transition-all shadow-xl shadow-rose-500/20">
+                    Compreendido e Seguro
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Inicialização do Three.js para as Moléculas 3D
+        let scene, camera, renderer, moleculeGroup;
+        const canvas = document.getElementById('molecule-canvas');
+        
+        const molecules = [
+            { 
+                name: "H2O", formula: "Água (Polar)", mass: "18.015 g/mol", geo: "Angular", 
+                atoms: [
+                    { type: 'O', pos: [0, 0, 0], color: 0xff0000, size: 0.8 },
+                    { type: 'H', pos: [0.8, 0.6, 0], color: 0xffffff, size: 0.4 },
+                    { type: 'H', pos: [-0.8, 0.6, 0], color: 0xffffff, size: 0.4 }
+                ]
+            },
+            { 
+                name: "CO2", formula: "Dióxido de Carbono", mass: "44.01 g/mol", geo: "Linear",
+                atoms: [
+                    { type: 'C', pos: [0, 0, 0], color: 0x333333, size: 0.7 },
+                    { type: 'O', pos: [1.2, 0, 0], color: 0xff0000, size: 0.6 },
+                    { type: 'O', pos: [-1.2, 0, 0], color: 0xff0000, size: 0.6 }
+                ]
+            },
+            { 
+                name: "CH4", formula: "Metano (Gás Natural)", mass: "16.04 g/mol", geo: "Tetraédrica",
+                atoms: [
+                    { type: 'C', pos: [0, 0, 0], color: 0x333333, size: 0.7 },
+                    { type: 'H', pos: [0.7, 0.7, 0.7], color: 0xffffff, size: 0.4 },
+                    { type: 'H', pos: [-0.7, -0.7, 0.7], color: 0xffffff, size: 0.4 },
+                    { type: 'H', pos: [0.7, -0.7, -0.7], color: 0xffffff, size: 0.4 },
+                    { type: 'H', pos: [-0.7, 0.7, -0.7], color: 0xffffff, size: 0.4 }
+                ]
+            }
+        ];
+        
+        let currentMolIndex = 0;
+
+        function init3D() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+            renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const pointLight = new THREE.PointLight(0xa855f7, 1);
+            pointLight.position.set(5, 5, 5);
+            scene.add(pointLight);
+
+            moleculeGroup = new THREE.Group();
+            scene.add(moleculeGroup);
+
+            camera.position.z = 4;
+            loadMolecule(0);
+            animate();
+        }
+
+        function loadMolecule(index) {
+            while(moleculeGroup.children.length > 0) moleculeGroup.remove(moleculeGroup.children[0]);
+            
+            const data = molecules[index];
+            document.getElementById('molecule-name').innerText = data.name;
+            document.getElementById('molecule-desc').innerText = data.formula;
+            document.getElementById('mol-mass').innerText = data.mass;
+            document.getElementById('mol-geo').innerText = data.geo;
+
+            data.atoms.forEach(atom => {
+                const geometry = new THREE.SphereGeometry(atom.size, 32, 32);
+                const material = new THREE.MeshPhongMaterial({ 
+                    color: atom.color,
+                    shininess: 100,
+                    specular: 0x444444
+                });
+                const sphere = new THREE.Mesh(geometry, material);
+                sphere.position.set(...atom.pos);
+                moleculeGroup.add(sphere);
+
+                // Adicionar ligações (simplificado)
+                if(atom.type !== data.atoms[0].type) {
+                    const lineMat = new THREE.LineBasicMaterial({ color: 0x444444, transparent: true, opacity: 0.5 });
+                    const points = [new THREE.Vector3(0,0,0), new THREE.Vector3(...atom.pos)];
+                    const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+                    const line = new THREE.Line(lineGeo, lineMat);
+                    moleculeGroup.add(line);
+                }
+            });
+        }
+
+        function changeMolecule() {
+            currentMolIndex = (currentMolIndex + 1) % molecules.length;
+            loadMolecule(currentMolIndex);
+            moleculeGroup.rotation.set(0,0,0);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            moleculeGroup.rotation.y += 0.005;
+            moleculeGroup.rotation.x += 0.002;
+            renderer.render(scene, camera);
+        }
+
+        // Interação e UI
+        function loadScenario(type) {
+            const facts = {
+                cozinha: "A reação de Maillard é o que dá o sabor delicioso ao pão e à carne grelhada, transformando aminoácidos e açúcares.",
+                limpeza: "O sabão funciona porque tem uma 'cabeça' que ama água e uma 'cauda' que ama gordura, isolando a sujidade.",
+                industria: "Em Angola, a refinação de petróleo utiliza a destilação fracionada para separar componentes baseados no ponto de ebulição."
+            };
+            document.getElementById('fun-fact').innerText = facts[type];
+            // Animação de transição visual
+            document.body.style.border = `4px solid ${type === 'cozinha' ? '#a855f7' : type === 'limpeza' ? '#60a5fa' : '#fb923c'}`;
+            setTimeout(() => document.body.style.border = 'none', 500);
+        }
+
+        function toggleSafetyModal() {
+            const m = document.getElementById('safety-modal');
+            m.classList.toggle('hidden');
+        }
+
+        function resetCamera() {
+            moleculeGroup.rotation.set(0,0,0);
+        }
+
+        // Window Resize
+        window.addEventListener('resize', () => {
+            const container = document.getElementById('molecule-canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        // Loop de Temperatura Realista
+        setInterval(() => {
+            const t = (24 + Math.random() * 0.5).toFixed(1);
+            document.getElementById('temp-display').innerText = `${t} °C`;
+        }, 3000);
+
+        // Inputs dinâmicos
+        document.getElementById('input-conc').oninput = (e) => {
+            document.getElementById('val-conc').innerText = (e.target.value / 100).toFixed(1) + " M";
+        };
+        document.getElementById('input-cat').oninput = (e) => {
+            document.getElementById('val-cat').innerText = e.target.value + ".0%";
+        };
+
+        window.onload = () => {
+            lucide.createIcons();
+            init3D();
+        };
+    </script>
+</body>
+</html>
